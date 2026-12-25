@@ -2,6 +2,8 @@
 
 A command-line tool that finds quality problems in GeoJSON data before it reaches a map.
 
+![Screenshot](docs/screenshot.png)
+
 ## Checks
 | Check | Finds |
 |---|---|
@@ -12,7 +14,14 @@ A command-line tool that finds quality problems in GeoJSON data before it reache
 | `duplicate_id` | Repeated identifiers |
 | `missing_attribute` | Required fields left empty |
 
-## Run it
+## Web interface
+```bash
+pip install -r requirements.txt
+python app.py
+```
+Open http://127.0.0.1:8000
+
+## Command line
 ```bash
 pip install -r requirements.txt
 python validator.py sample_data/plots.geojson --require name
@@ -34,3 +43,6 @@ Feature   6  overlap              overlaps feature 2
 Python, Shapely (STRtree spatial index), pytest
 
 The sample data is made up for demonstration.
+
+## Quick start on Windows
+Double-click `run.bat`.

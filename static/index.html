@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GIS Data Validator</title>
+<style>
+:root{--bg:#0b1020;--card:#151c33;--line:#27304f;--text:#e8ecf8;--muted:#97a3c6;--accent:#6c8cff;--accent2:#a66cff;--bad:#ff6b7a}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:Inter,"Segoe UI",system-ui,sans-serif;color:var(--text);background:radial-gradient(900px 500px at 10% -10%,#27346b88,transparent),radial-gradient(800px 500px at 100% 0,#4b277066,transparent),var(--bg)}
+.wrap{max-width:860px;margin:0 auto;padding:32px 16px}
+h1{margin:0 0 6px;font-size:2rem;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--muted);margin:0 0 24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px;box-shadow:0 10px 30px #0004}
+input,textarea{font:inherit;color:var(--text);background:#0e1529;border:1px solid var(--line);border-radius:10px;padding:11px 12px;max-width:100%}
+button{font:inherit;font-weight:600;color:#fff;border:0;border-radius:10px;padding:11px 18px;cursor:pointer;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+button:disabled{opacity:.5;cursor:wait}button.ghost{background:#222b4a}button.danger{background:#b4303f}
+a{color:var(--accent)}small,.muted{color:var(--muted)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.grow{flex:1;min-width:200px}
+svg{width:100%;height:340px;background:#0e1529;border-radius:12px}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px;border-bottom:1px solid var(--line)}.pill{background:#3a2140;color:#ffb0c0;border-radius:99px;padding:3px 10px;font-size:.85rem}.big{font-size:1.4rem;font-weight:700}</style></head><body><main class="wrap">
+<h1>🗺️ GIS Data Validator</h1><p class="sub">Find broken, duplicate and overlapping shapes in GeoJSON.</p>
+<div class="card"><div class="row"><input type="file" id="file" accept=".geojson,.json" class="grow"><input id="req" value="name" placeholder="Required fields, comma separated"><button id="sample">Try sample data</button></div><p id="status" class="muted"></p></div>
+<div class="card" id="result" hidden><p class="big" id="summary"></p><svg id="map"></svg><p class="muted">Red shapes have at least one issue.</p><table><thead><tr><th>Feature</th><th>Check</th><th>Detail</th></tr></thead><tbody id="rows"></tbody></table></div>
+</main><script>
+const $=id=>document.getElementById(id);let current=null;
+function points(c,out){if(typeof c[0]==="number")out.push(c);else c.forEach(x=>points(x,out));return out}
+function draw(data,bad){const svg=$("map");svg.replaceChildren();
+ const all=data.features.flatMap(f=>f.geometry&&f.geometry.coordinates?points(f.geometry.coordinates,[]):[]);if(!all.length)return;
+ let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;for(const [x,y] of all){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+ const pad=(Math.max(x1-x0,y1-y0)||1)*.05;svg.setAttribute("viewBox",[x0-pad,-y1-pad,x1-x0+2*pad,y1-y0+2*pad].join(" "));
+ data.features.forEach((f,i)=>{const g=f.geometry;if(!g||!g.coordinates)return;const color=bad.has(i+1)?"#ff6b7a":"#6c8cff";
+  const add=(tag,attrs)=>{const el=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const k in attrs)el.setAttribute(k,attrs[k]);el.setAttribute("stroke",color);el.setAttribute("vector-effect","non-scaling-stroke");el.setAttribute("stroke-width",2);svg.append(el)};
+  const path=r=>"M"+r.map(([x,y])=>x+" "+(-y)).join("L");
+  if(g.type.endsWith("Polygon")){const polys=g.type==="Polygon"?[g.coordinates]:g.coordinates;polys.forEach(p=>add("path",{d:p.map(r=>path(r)+"Z").join(""),fill:color,"fill-opacity":.2}))}
+  else if(g.type.endsWith("LineString")){const lines=g.type==="LineString"?[g.coordinates]:g.coordinates;lines.forEach(l=>add("path",{d:path(l),fill:"none"}))}
+  else points(g.coordinates,[]).forEach(([x,y])=>add("circle",{cx:x,cy:-y,r:pad/3,fill:color}))})}
+async function run(){if(!current)return;$("status").textContent="Checking...";
+ const res=await fetch("/validate?require="+encodeURIComponent($("req").value),{method:"POST",headers:{"Content-Type":"application/json"},body:current});
+ const out=await res.json().catch(()=>({error:"Could not check this file."}));if(!res.ok){$("status").textContent="⚠️ "+out.error;$("result").hidden=true;return}
+ $("status").textContent="";$("result").hidden=false;$("summary").textContent=out.issues.length?out.issues.length+" issue(s) in "+out.features+" features":"✅ All "+out.features+" features passed";
+ $("rows").replaceChildren(...out.issues.map(i=>{const tr=document.createElement("tr");[i.feature,i.check,i.detail].forEach((v,n)=>{const td=document.createElement("td");const s=document.createElement("span");s.textContent=v;if(n===1)s.className="pill";td.append(s);tr.append(td)});return tr}));
+ try{draw(JSON.parse(current),new Set(out.issues.map(i=>i.feature)))}catch(e){}}
+$("file").onchange=async()=>{if($("file").files[0]){current=await $("file").files[0].text();run()}};
+$("sample").onclick=async()=>{current=await (await fetch("/sample")).text();run()};
+$("req").onchange=run;
+</script></body></html>
