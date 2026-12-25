@@ -1,5 +1,7 @@
 # 🗺️ GIS Data Validator
 
+![Tests](https://github.com/Vamsikrishna-101/gis-data-validator/actions/workflows/tests.yml/badge.svg)
+
 A command-line tool that finds quality problems in GeoJSON data before it reaches a map.
 
 ![Screenshot](docs/screenshot.png)
